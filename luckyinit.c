@@ -18,10 +18,13 @@
 #include <fcntl.h>
 
 #define LENGTH(X) (sizeof(X) / sizeof((X)[0]))
+
 #define C_GREEN  "\033[32;01m"
 #define C_RED    "\033[31;01m"
 #define C_BLUE   "\033[34;01m"
 #define C_RESET  "\033[0m"
+
+#define VFS_SAFE (MS_NOSUID | MS_NODEV | MS_NOEXEC)
 
 int 
 GetTerminalSize()
@@ -74,21 +77,36 @@ mount_vfs(const char * name, const char * dir, const char * filesystem, unsigned
     {
         TextLog(1, errno, "Failed to mount", dir);
     }
+
+    TextLog(0, errno, "Mounting successful: ", dir);
 }
 
 void
 mount_allvfs()
 {
+    struct vfs_entry {
+        const char *src;
+        const char *target;
+        const char *fstype;
+        unsigned long flags;
+    };
+
+    static const struct vfs_entry vfs_table[] = {
+        { "proc",     "/proc",          "proc",     VFS_SAFE },
+        { "sysfs",    "/sys",           "sysfs",    VFS_SAFE },
+        { "cgroup2",  "/sys/fs/cgroup", "cgroup2",  0 },
+        { "devtmpfs", "/dev",           "devtmpfs", MS_NOSUID },
+        { "devpts",   "/dev/pts",       "devpts",   MS_NOSUID | MS_NOEXEC },
+        { "tmpfs",    "/run",           "tmpfs",    MS_NOSUID | MS_NODEV },
+        { "tmpfs",    "/tmp",           "tmpfs",    MS_NOSUID | MS_NODEV },
+    };
+
     mount(NULL, "/", NULL, MS_REMOUNT, NULL);
 
-    mount_vfs("sysfs",   "/sys",           "sysfs",   0);
-    mount_vfs("cgroup2", "/sys/fs/cgroup", "cgroup2", 0);
-    mount_vfs("proc", "/proc", "proc", MS_NOSUID | MS_NODEV | MS_NOEXEC);
-    mount_vfs("sysfs", "/sys", "sysfs", MS_NOSUID | MS_NODEV | MS_NOEXEC);
-    mount_vfs("devtmpfs", "/dev", "devtmpfs", MS_NOSUID);
-    mount_vfs("devpts","/dev/pts","devpts",MS_NOSUID | MS_NOEXEC);
-    mount_vfs("tmpfs","/run","tmpfs",MS_NOSUID | MS_NODEV);
-    mount_vfs("tmpfs","/tmp","tmpfs",MS_NOSUID | MS_NODEV);
+    for (int idx = 0; idx < LENGTH(vfs_table); idx++)
+    {
+        mount_vfs(vfs_table[idx].src, vfs_table[idx].target, vfs_table[idx].fstype, vfs_table[idx].flags);
+    }
 }
 
 void 

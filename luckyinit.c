@@ -18,6 +18,10 @@
 #include <fcntl.h>
 
 #define LENGTH(X) (sizeof(X) / sizeof((X)[0]))
+#define C_GREEN  "\033[32;01m"
+#define C_RED    "\033[31;01m"
+#define C_BLUE   "\033[34;01m"
+#define C_RESET  "\033[0m"
 
 int 
 GetTerminalSize()
@@ -31,7 +35,23 @@ GetTerminalSize()
 }
 
 void 
-TextLog(const char * logleven14);
+LogEnd(int level)
+{
+    int cols = GetTerminalSize();
+    int target = cols - 6;
+    printf("\033[%dG", target);
+    if (level == 0 )
+    {
+        printf(C_BLUE "[" C_GREEN " ok " C_BLUE "]" C_RESET "\n");
+    } else { printf(C_BLUE "[" C_RED " !! " C_BLUE "]" C_RESET "\n"); }
+}
+
+void 
+TextLog(int level, int err, const char * msg, const char * dlc)
+{
+    printf(" " C_GREEN "*" C_RESET " %s: %s %s ...",msg,dlc,strerror(err));
+    LogEnd(level);
+}
 
 void 
 SETSIG(sigset_t * const set)
@@ -52,7 +72,7 @@ mount_vfs(const char * name, const char * dir, const char * filesystem, unsigned
 
     if (mount(name, dir, filesystem, rights, NULL ) < 0 && errno != EBUSY)
     {
-        fprintf(stderr, "luckyinit: mount: %s %s\n", dir, strerror(errno));
+        TextLog(1, errno, "Failed to mount", dir);
     }
 }
 
@@ -76,7 +96,7 @@ change_hn(void)
 {
     char BUF[HOST_NAME_MAX]; 
     int fd = open("/etc/hostname", O_RDONLY);
-    if (fd < 0) { close(fd); sethostname("local", 5); }
+    if (fd < 0) { close(fd); sethostname("local", 5); TextLog(1, errno, "Failed to read ", NULL); }
     ssize_t bytes;
 
     while ((bytes = read(fd, BUF, sizeof(BUF) )) > 0)
@@ -91,7 +111,7 @@ change_hn(void)
 
     close(fd);
     
-    if (bytes == 0) { sethostname("local", 5); }
+    if (bytes == 0) { TextLog(1, errno, "It looks like it’s empty", "/etc/hostname"); sethostname("local", 5); }
 
     if (bytes > 0 && BUF[bytes - 1] == '\n')
     {

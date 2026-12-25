@@ -1,0 +1,3 @@
+# luckyinit
+
+minimal linux init
